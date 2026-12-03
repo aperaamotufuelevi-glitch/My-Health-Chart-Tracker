@@ -372,6 +372,11 @@ tailwind.config = {
           <div class="text-2xl font-bold" id="dash-bmi">--</div><p class="text-xs mt-1 text-slate-500" id="dash-bmi-status">No data</p>
         </div>
       </div>
+      <!-- 🩸 Blood Glucose card (added Dec 3, 2026) - filled by App.glucose.renderDash() -->
+      <div id="dash-glucose-card" onclick="App.ui.nav('vitals');setTimeout(function(){var g=document.getElementById('glucose-section');if(g)g.scrollIntoView({behavior:'smooth'})},50)" class="stat-card cursor-pointer bg-white dark:bg-slate-800 p-4 rounded-3xl border border-slate-100 dark:border-slate-700 shadow-sm flex items-center justify-between gap-4">
+        <div><span class="text-xs font-bold text-slate-400 uppercase tracking-wider">Blood Glucose</span><div class="text-2xl font-bold mt-1" id="dash-glucose">--</div><p class="text-xs mt-1 text-slate-500" id="dash-glucose-status">No readings yet</p></div>
+        <div class="text-right"><div class="p-2 inline-block bg-rose-100 dark:bg-rose-900/30 rounded-xl text-rose-600"><i class="fa-solid fa-droplet"></i></div><p class="text-xs mt-2 text-slate-500" id="dash-glucose-extra"></p></div>
+      </div>
 
       <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
         <div class="lg:col-span-2 space-y-6">
@@ -494,6 +499,32 @@ tailwind.config = {
           <div class="relative flex-1 max-w-md"><i class="fa-solid fa-magnifying-glass absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 text-sm"></i><input type="text" id="vitals-table-search" placeholder="Filter history..." class="w-full pl-10 pr-4 py-2 rounded-xl bg-slate-50 dark:bg-slate-900/50 border-none text-sm outline-none focus:ring-2 focus:ring-primary-500"></div>
         </div>
         <div class="overflow-x-auto"><table class="w-full text-left text-sm"><thead class="bg-slate-50 dark:bg-slate-900/50 text-slate-400 uppercase text-[10px] font-bold tracking-widest"><tr><th class="px-6 py-4">Date & Time</th><th class="px-6 py-4 text-center">BP (Sys/Dia)</th><th class="px-6 py-4 text-center">Pulse/SpO2</th><th class="px-6 py-4 text-center">Temp</th><th class="px-6 py-4">Notes/Symptoms</th><th class="px-6 py-4 text-right">Actions</th></tr></thead><tbody id="vitals-log-body"></tbody></table></div>
+      </div>
+
+      <!-- 🩸 BLOOD GLUCOSE (added Dec 3, 2026) - its own log (App.state.glucose) for the glucometer; separate from the vital readings above. Script: App.glucose -->
+      <div id="glucose-section" class="space-y-4 pt-4">
+        <div class="flex flex-col md:flex-row md:items-center justify-between gap-4">
+          <h2 class="text-xl font-bold flex items-center gap-2"><i class="fa-solid fa-droplet text-rose-500"></i> Blood Glucose</h2>
+          <div class="flex gap-2">
+            <button onclick="App.glucose.exportCSV()" class="px-4 py-2 bg-slate-100 dark:bg-slate-700 text-slate-700 dark:text-slate-200 rounded-xl font-bold hover:bg-slate-200"><i class="fa-solid fa-file-export mr-2"></i>Export CSV</button>
+            <button onclick="App.glucose.openNew()" class="px-6 py-2 bg-rose-600 text-white rounded-xl font-bold hover:bg-rose-700 shadow-lg shadow-rose-500/20"><i class="fa-solid fa-plus mr-2"></i>New Glucose Reading</button>
+          </div>
+        </div>
+        <div id="glucose-stats" class="grid grid-cols-2 lg:grid-cols-4 gap-4"></div>
+        <div class="bg-white dark:bg-slate-800 p-6 rounded-3xl border border-slate-100 dark:border-slate-700 shadow-sm">
+          <div class="flex items-center justify-between gap-3 mb-4"><h3 class="font-bold">Glucose Trend</h3>
+            <select id="glucose-range" onchange="App.glucose.renderChart()" class="form-input !w-auto text-sm"><option value="7">Last 7 days</option><option value="30" selected>Last 30 days</option><option value="90">Last 90 days</option><option value="0">All readings</option></select></div>
+          <div style="position:relative;height:260px;"><canvas id="glucose-chart"></canvas></div>
+          <p id="glucose-chart-note" class="text-xs text-slate-500 mt-3"></p>
+        </div>
+        <div class="bg-white dark:bg-slate-800 rounded-3xl border border-slate-100 dark:border-slate-700 shadow-sm overflow-hidden">
+          <div class="p-4 border-b border-slate-50 dark:border-slate-700 flex items-center">
+            <div class="relative flex-1 max-w-md"><i class="fa-solid fa-magnifying-glass absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 text-sm"></i><input type="text" id="glucose-table-search" placeholder="Filter glucose history..." class="w-full pl-10 pr-4 py-2 rounded-xl bg-slate-50 dark:bg-slate-900/50 border-none text-sm outline-none focus:ring-2 focus:ring-primary-500"></div>
+          </div>
+          <div class="overflow-x-auto"><table class="w-full text-left text-sm"><thead class="bg-slate-50 dark:bg-slate-900/50 text-slate-400 uppercase text-[10px] font-bold tracking-widest"><tr><th class="px-6 py-4">Date & Time</th><th class="px-6 py-4 text-center">Reading</th><th class="px-6 py-4">When Taken</th><th class="px-6 py-4 text-center">Result</th><th class="px-6 py-4">Notes</th><th class="px-6 py-4 text-right">Actions</th></tr></thead><tbody id="glucose-log-body"></tbody></table></div>
+        </div>
+        <p id="glucose-target-note" class="text-xs text-slate-500"></p>
+        <p class="text-xs text-slate-400">These labels compare your numbers to the targets chosen in Settings; they are not a diagnosis. Your doctor may give you different goals.</p>
       </div>
     </div>
 
@@ -688,6 +719,25 @@ tailwind.config = {
             <div><label class="text-xs font-bold text-slate-500 uppercase">Window Ends (minutes before check-in)</label><input type="number" id="settings-ride-window-buffer" class="form-input mt-1" min="0" max="180" onchange="App.transport.saveWindowSettings()"></div>
             <div><label class="text-xs font-bold text-slate-500 uppercase">Window Length (minutes)</label><input type="number" id="settings-ride-window-length" class="form-input mt-1" min="5" max="180" onchange="App.transport.saveWindowSettings()"></div>
           </div>
+        </div>
+      </div>
+
+      <!-- 🩸 BLOOD GLUCOSE settings (added Dec 3, 2026) - saved once in App.state.settings.glucose; used by App.glucose -->
+      <div class="bg-white dark:bg-slate-800 rounded-3xl border border-slate-100 dark:border-slate-700 shadow-sm overflow-hidden">
+        <div class="p-6 border-b border-slate-50 dark:border-slate-700"><h3 class="font-bold flex items-center gap-2"><i class="fa-solid fa-droplet text-rose-500"></i> Blood Glucose</h3></div>
+        <div class="p-6 space-y-4">
+          <p class="text-xs text-slate-500 dark:text-slate-400 leading-relaxed">Choose the unit your glucometer shows and the target ranges to compare your readings to. Changes save by themselves. Your readings are always kept exactly; changing the unit only changes how they are shown.</p>
+          <div class="grid grid-cols-1 md:grid-cols-3 gap-3">
+            <div><label class="text-xs font-bold text-slate-500 uppercase">Unit on my meter</label><select id="settings-glucose-unit" class="form-input mt-1" onchange="App.glucose.saveSettings()"><option value="mg/dL">mg/dL (milligrams per deciliter)</option><option value="mmol/L">mmol/L (millimoles per liter)</option></select></div>
+            <div><label class="text-xs font-bold text-slate-500 uppercase">Target ranges</label><select id="settings-glucose-target" class="form-input mt-1" onchange="App.glucose.saveSettings()"><option value="diabetes">Diabetes targets (American Diabetes Association)</option><option value="normal">Normal range (no diabetes)</option><option value="custom">Custom (from my doctor)</option></select></div>
+            <div><label class="text-xs font-bold text-slate-500 uppercase">My glucometer</label><input type="text" id="settings-glucose-meter" class="form-input mt-1" placeholder="Meter name (shown on printouts)" onchange="App.glucose.saveSettings()"></div>
+          </div>
+          <div id="settings-glucose-custom" class="grid grid-cols-1 md:grid-cols-3 gap-3 hidden">
+            <div><label class="text-xs font-bold text-slate-500 uppercase">Fasting / before meal — low (<span id="settings-glucose-prelo-u">mg/dL</span>)</label><input type="number" step="any" id="settings-glucose-prelo" class="form-input mt-1" onchange="App.glucose.saveSettings()"></div>
+            <div><label class="text-xs font-bold text-slate-500 uppercase">Fasting / before meal — high (<span id="settings-glucose-prehi-u">mg/dL</span>)</label><input type="number" step="any" id="settings-glucose-prehi" class="form-input mt-1" onchange="App.glucose.saveSettings()"></div>
+            <div><label class="text-xs font-bold text-slate-500 uppercase">After meal — under (<span id="settings-glucose-posthi-u">mg/dL</span>)</label><input type="number" step="any" id="settings-glucose-posthi" class="form-input mt-1" onchange="App.glucose.saveSettings()"></div>
+          </div>
+          <p id="settings-glucose-summary" class="text-xs text-slate-600 dark:text-slate-300 p-3 bg-slate-50 dark:bg-slate-900/50 rounded-xl"></p>
         </div>
       </div>
 
@@ -943,6 +993,20 @@ tailwind.config = {
       <div class="grid grid-cols-2 gap-4"><div><label class="block text-xs font-bold uppercase text-slate-400 mb-2">Temp (°F)</label><input type="number" name="temp" step="0.1" min="90" max="110" placeholder="98.6" class="form-input"></div><div><label class="block text-xs font-bold uppercase text-slate-400 mb-2">Location</label><select name="location" class="form-input"><option value="Oral">Oral</option><option value="Forehead">Forehead</option><option value="Ear">Ear</option><option value="Axillary">Axillary</option></select></div></div>
       <div><label class="block text-xs font-bold uppercase text-slate-400 mb-2">Symptoms / Notes</label><textarea name="notes" rows="2" class="form-input" placeholder="Any dizziness, headache, or notes..."></textarea></div>
       <button type="submit" class="w-full py-4 bg-primary-600 text-white rounded-2xl font-bold shadow-lg shadow-primary-500/20 hover:bg-primary-700">Save Reading</button>
+    </form>
+  </div>
+
+  <!-- 🩸 New Glucose Reading (added Dec 3, 2026) -->
+  <div id="modal-glucose" class="modal-content bg-white dark:bg-slate-800 rounded-[40px] w-full max-w-lg shadow-2xl overflow-hidden hidden max-h-[90vh] overflow-y-auto">
+    <div class="p-8 border-b border-slate-50 dark:border-slate-700 flex items-center justify-between"><h3 class="text-xl font-bold"><i class="fa-solid fa-droplet text-rose-500 mr-2"></i>New Glucose Reading</h3><button onclick="App.ui.closeModal()" class="text-slate-400 hover:text-slate-600"><i class="fa-solid fa-xmark text-xl"></i></button></div>
+    <form id="form-glucose" class="p-8 space-y-6" onsubmit="return false;">
+      <div class="grid grid-cols-2 gap-4"><div><label class="block text-xs font-bold uppercase text-slate-400 mb-2">Date</label><input type="date" name="date" required class="form-input"></div><div><label class="block text-xs font-bold uppercase text-slate-400 mb-2">Time</label><input type="time" name="time" required class="form-input"></div></div>
+      <div class="grid grid-cols-2 gap-4 p-6 bg-rose-50 dark:bg-rose-900/10 rounded-3xl">
+        <div><label id="glucose-reading-label" class="block text-xs font-bold uppercase text-rose-500 mb-2">Reading (mg/dL)</label><input type="number" name="reading" required inputmode="decimal" min="10" max="800" step="1" placeholder="105" class="form-input border-rose-100 text-lg font-bold"></div>
+        <div><label class="block text-xs font-bold uppercase text-rose-500 mb-2">When Taken</label><select name="whenTaken" required class="form-input border-rose-100"><option value="Fasting">Fasting</option><option value="Before meal">Before meal</option><option value="After meal">1–2 hours after meal</option><option value="Bedtime">Bedtime</option><option value="Overnight">Overnight</option><option value="Random">Random / other</option></select></div>
+      </div>
+      <div><label class="block text-xs font-bold uppercase text-slate-400 mb-2">Notes</label><textarea name="notes" rows="2" class="form-input"></textarea></div>
+      <button type="submit" class="w-full py-4 bg-rose-600 text-white rounded-2xl font-bold shadow-lg shadow-rose-500/20 hover:bg-rose-700">Save Glucose Reading</button>
     </form>
   </div>
 
@@ -1327,6 +1391,7 @@ const App = {
       homeAddr:'',cardNum:'',providerOneNumber:'',photo:null,createdAt:'',updatedAt:'' },
     vitals: [], medications: [], conditions: [], allergies: [], devices: [],
     doctors: [], rides: [], logs: [], screenings: [], records: [],
+    glucose: [],   // 🩸 blood glucose log (added Dec 3, 2026)
     settings: { darkMode:false, accent:'blue', rideWindowBufferMin:56, rideWindowLengthMin:30 }
   },
 
@@ -1629,6 +1694,7 @@ const App = {
     this.safeStep('aiImport-status', () => this.aiImport.renderKeyStatus());
     this.safeStep('print-settings', () => this.print.renderPrintSettings());
     this.safeStep('planner-link', () => this.plannerLink.init());
+    this.safeStep('glucose.init', () => this.glucose.init());   // 🩸 (added Dec 3, 2026)
     this.safeStep('storage-import-prompt', () => {
       if(!PersistentStore.useRemote && safeStorage.__isFallback){
         // Only worth asking if there's nothing already loaded this session -
@@ -2131,7 +2197,7 @@ const App = {
       if(tabId==='logs'){ App.transport.renderLogs(); App.transport.renderStats(); }
       if(tabId==='aiimport') App.aiImport.renderReview();
       if(tabId==='records') App.records.render();
-      if(tabId==='settings'){ App.transport.renderWindowSettings(); try{ App.print.renderPrintSettings(); }catch(e){} try{ App.plannerLink.render(); }catch(e){} }
+      if(tabId==='settings'){ try{ App.glucose.renderSettings(); }catch(e){} App.transport.renderWindowSettings(); try{ App.print.renderPrintSettings(); }catch(e){} try{ App.plannerLink.render(); }catch(e){} }
       if(tabId==='reports') App.print.initReportDate();
       window.scrollTo(0,0);
     },
@@ -2868,7 +2934,7 @@ const App = {
   // ============================================================
   aiImport: {
     configKey: 'unified_health_system_ai_key_v1',
-    pending: { doctors: [], medications: [], conditions: [], allergies: [], vitals: [] },
+    pending: { doctors: [], medications: [], conditions: [], allergies: [], vitals: [], glucose: [] },
     currentFile: null,
     lastRecordId: null,
     VALID_DOCTOR_TITLES: ['Dr.','ARNP','PA-C','RN','Case Manager','Coordinator','Social Worker','Therapist','Other'],
@@ -2904,6 +2970,7 @@ Respond with ONLY raw JSON (no markdown code fences, no commentary before or aft
   "conditions": [ { "name": "", "icd10": "", "icd9": "", "date": "", "priority": "" } ],
   "allergies": [ { "name": "", "severity": "", "reaction": "" } ],
   "vitals": [ { "date": "", "time": "", "systolic": "", "diastolic": "", "heartRate": "", "spo2": "", "temp": "", "weight": "", "notes": "" } ],
+  "glucose": [ { "date": "", "time": "", "value": "", "unit": "", "whenTaken": "", "notes": "" } ],
   "labs": [ { "test": "", "result": "", "unit": "", "referenceRange": "", "flag": "", "date": "" } ],
   "procedures": [ { "name": "", "date": "", "result": "", "notes": "" } ],
   "instructions": [ "" ],
@@ -2923,6 +2990,7 @@ Rules:
 - For "doctors", "title" must be exactly one of: Dr., ARNP, PA-C, RN, Case Manager, Coordinator, Social Worker, Therapist, Other. Only use "Dr." for physicians. Include every provider, nurse, or staff member named with their contact details.
 - For "allergies", "severity" must be exactly one of: Mild, Moderate, Severe, Anaphylaxis. If not stated, use "Moderate".
 - "vitals": one entry per set of readings; numbers only (no units). Temperature in Fahrenheit (convert if needed).
+- "glucose": every blood glucose / blood sugar number in the document (meter or fingerstick readings, point-of-care glucose, and serum or plasma glucose lab results), one entry each; "value" is the number only; "unit" is exactly "mg/dL" or "mmol/L" as shown; "whenTaken" must be exactly one of: Fasting, Before meal, After meal, Bedtime, Overnight, Random (use Fasting only when the document says fasting; otherwise Random unless stated). Never put A1C (hemoglobin A1c) or urine glucose here. A glucose lab result ALSO stays in "labs".
 - "labs": every test result row, including normal ones. "flag" is H, L, Abnormal, Critical, or "" if normal/not marked.
 - Use an empty string "" for any field not present, and an empty array [] for any category with nothing. Do not invent values except the medication purpose rule above.
 - Return raw JSON only, nothing else.`,
@@ -3102,6 +3170,14 @@ Rules:
           spo2: str(it.spo2), temp: str(it.temp),
           notes: [str(it.notes), str(it.weight)?('Weight: '+str(it.weight)):'', 'From: '+record.title].filter(Boolean).join(' • ')
         }));
+        // 🩸 blood glucose readings (added Dec 3, 2026) - kept in mg/dL
+        addItems('glucose', parsed.glucose, it=>{
+          const raw = str(it.value).replace(',', '.'), n = parseFloat(raw), mmol = /mmol/i.test(str(it.unit));
+          const when = App.glucose.WHEN.includes(str(it.whenTaken)) ? str(it.whenTaken) : 'Random';
+          return { date: str(it.date) || record.docDate, time: str(it.time) || record.docTime || '',
+            value: isFinite(n) && n>0 ? String(mmol ? Math.round(n*App.glucose.MMOL) : Math.round(n)) : raw, whenTaken: when,
+            notes: [str(it.notes), mmol && isFinite(n) ? ('Document showed '+raw+' mmol/L') : '', 'From: '+record.title].filter(Boolean).join(' • ') };
+        });
 
         // Drop anything already in your records; mark matches as updates.
         const skipped = App.aiDedupe.processPending(this.pending);
@@ -3135,6 +3211,10 @@ Rules:
         if(String(item.temp||'').trim() && App.vitalStatus.num(item.temp)===null) notNum.push('temp');
         if(notNum.length) return 'Systolic, Diastolic, Pulse, SpO2 (and Temp, if filled in) must be numbers only — fix or clear: '+notNum.join(', ')+'.';
       }
+      if(cat==='glucose'){
+        if(!String(item.date||'').trim()) return 'This glucose reading needs a Date to go into your Blood Glucose log (it is already kept in the document record).';
+        const n = parseFloat(item.value); if(!(n>=10 && n<=800)) return 'Glucose must be a number in mg/dL (10–800).';
+      }
       return '';
     },
     saveItem(cat, idx){
@@ -3157,7 +3237,7 @@ Rules:
     },
     saveEverything(){
       // Doctors first so medications can link to a just-added prescriber.
-      ['doctors','medications','conditions','allergies','vitals'].forEach(cat=>{
+      ['doctors','medications','conditions','allergies','vitals','glucose'].forEach(cat=>{
         const keep = [];
         this.pending[cat].slice().forEach(item=>{ if(this.validate(cat, item)) keep.push(item); else this._commit(cat, item); });
         this.pending[cat] = keep;
@@ -3174,6 +3254,7 @@ Rules:
       else if(cat==='conditions') this._commitCondition(item);
       else if(cat==='allergies') this._commitAllergy(item);
       else if(cat==='vitals') this._commitVital(item);
+      else if(cat==='glucose') App.glucose.addFromImport(item);   // 🩸 (added Dec 3, 2026)
     },
     _commitDoctor(it){
       const now = new Date().toISOString();
@@ -3273,6 +3354,11 @@ Rules:
           {name:'systolic', label:'Systolic', required:true}, {name:'diastolic', label:'Diastolic', required:true},
           {name:'heartRate', label:'Pulse', required:true}, {name:'spo2', label:'SpO2 %', required:true},
           {name:'temp', label:'Temp °F'}, {name:'notes', label:'Notes', wide:true}
+        ]},
+        { key:'glucose', label:'Blood Glucose Readings', icon:'fa-droplet', fields:[
+          {name:'date', label:'Date', type:'date', required:true}, {name:'time', label:'Time', type:'time'},
+          {name:'value', label:'Glucose (mg/dL)', required:true}, {name:'whenTaken', label:'When Taken', type:'select', options:App.glucose.WHEN},
+          {name:'notes', label:'Notes', wide:true}
         ]}
       ];
       const rec = this.lastRecordId ? App.state.records.find(r=>r.id===this.lastRecordId) : null;
@@ -3631,8 +3717,295 @@ Rules:
     }
   },
 
+  // ============================================================
+  // 🩸 BLOOD GLUCOSE (added Dec 3, 2026 - owner's request, for his
+  // glucometer). Its own log in App.state.glucose, separate from the
+  // vitals above, so a sugar check never needs a blood pressure reading.
+  // Every reading is stored in mg/dL (mgdl); the unit chosen in
+  // Settings → Blood Glucose only changes how numbers are shown/typed
+  // (mmol/L = mg/dL ÷ 18). Target ranges (Settings, saved once):
+  //   "diabetes" - ADA Standards of Care: before meals 80–130 mg/dL,
+  //                1–2 h after a meal under 180; other times 70–180
+  //   "normal"   - no diabetes: fasting 70–99; after a meal under 140;
+  //                other times 70–139
+  //   "custom"   - his doctor's numbers
+  // Always: under 70 = Low, under 54 = Very Low (ADA hypoglycemia
+  // levels 1 and 2), over 250 = Very High.
+  // ============================================================
+  glucose: {
+    WHEN: ['Fasting','Before meal','After meal','Bedtime','Overnight','Random'],
+    WHEN_LABEL: { 'Fasting':'Fasting', 'Before meal':'Before meal', 'After meal':'1–2 hours after meal', 'Bedtime':'Bedtime', 'Overnight':'Overnight', 'Random':'Random / other' },
+    PRESETS: {
+      diabetes: { label:'Diabetes targets (American Diabetes Association)', preLo:80, preHi:130, postHi:180, otherHi:180 },
+      normal:   { label:'Normal range (no diabetes)', preLo:70, preHi:99, postHi:140, otherHi:139 }
+    },
+    LOW:70, VERY_LOW:54, VERY_HIGH:250, MMOL:18,
+    esc(v){ return String(v==null?'':v).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); },
+    list(){ if(!Array.isArray(App.state.glucose)) App.state.glucose = []; return App.state.glucose; },
+    cfg(){
+      const s = App.state.settings || (App.state.settings = {});
+      if(!s.glucose || typeof s.glucose!=='object') s.glucose = {};
+      const g = s.glucose;
+      if(g.unit!=='mmol/L') g.unit = 'mg/dL';
+      if(!['diabetes','normal','custom'].includes(g.target)) g.target = 'diabetes';
+      if(typeof g.meter!=='string') g.meter = '';
+      return g;
+    },
+    // the ranges in mg/dL that the labels use
+    ranges(){
+      const g = this.cfg();
+      if(g.target==='custom'){
+        const n = (v,d)=>{ const x=parseFloat(v); return isFinite(x)&&x>0 ? x : d; };
+        const preLo=n(g.preLo,80), preHi=n(g.preHi,130), postHi=n(g.postHi,180);
+        return { label:'Custom (from my doctor)', preLo, preHi:Math.max(preHi,preLo), postHi, otherHi:postHi };
+      }
+      return Object.assign({}, this.PRESETS[g.target]);
+    },
+    // target for one reading, by when it was taken
+    targetFor(when){
+      const r = this.ranges();
+      if(when==='Fasting' || when==='Before meal') return { lo:r.preLo, hi:r.preHi };
+      if(when==='After meal') return { lo:this.LOW, hi:r.postHi, under:true };
+      return { lo:this.LOW, hi:r.otherHi };
+    },
+    status(mg, when){
+      const t = this.targetFor(when);
+      if(!(mg>0)) return { key:'none', label:'No data', cls:'bg-slate-100 text-slate-500' };
+      if(mg < this.VERY_LOW) return { key:'vlow', label:'Very Low', cls:'bg-rose-600 text-white', color:'#be123c' };
+      if(mg < this.LOW) return { key:'low', label:'Low', cls:'bg-rose-100 text-rose-700 dark:bg-rose-900/30 dark:text-rose-300', color:'#e11d48' };
+      if(mg > this.VERY_HIGH) return { key:'vhigh', label:'Very High', cls:'bg-orange-600 text-white', color:'#c2410c' };
+      if(t.under ? mg >= t.hi : mg > t.hi) return { key:'high', label:'Above Target', cls:'bg-amber-100 text-amber-700 dark:bg-amber-900/30 dark:text-amber-300', color:'#d97706' };
+      if(mg < t.lo) return { key:'below', label:'Below Target', cls:'bg-sky-100 text-sky-700 dark:bg-sky-900/30 dark:text-sky-300', color:'#0284c7' };
+      return { key:'ok', label:'In Target', cls:'bg-emerald-100 text-emerald-700 dark:bg-emerald-900/30 dark:text-emerald-300', color:'#059669' };
+    },
+    unit(){ return this.cfg().unit; },
+    // mg/dL → shown number (no unit)
+    show(mg){ if(!(mg>0)) return '--'; return this.unit()==='mmol/L' ? (mg/this.MMOL).toFixed(1) : String(Math.round(mg)); },
+    showU(mg){ return this.show(mg)+' '+this.unit(); },
+    toMg(v, unit){ const x=parseFloat(String(v==null?'':v).replace(',', '.')); if(!isFinite(x) || x<=0) return null; return (unit||this.unit())==='mmol/L' ? Math.round(x*this.MMOL) : Math.round(x); },
+    rangeText(lo, hi, under){ const u=this.unit(); return under ? `under ${this.show(hi)} ${u}` : `${this.show(lo)}–${this.show(hi)} ${u}`; },
+    when(d,t){ return new Date((d||'1970-01-01')+'T'+((/^\d{1,2}:\d{2}$/.test(t||''))?String(t).padStart(5,'0'):'00:00')); },
+    sorted(){ return this.list().slice().sort((a,b)=> this.when(b.date,b.time) - this.when(a.date,a.time)); },
+    since(days){ const c=new Date(); c.setHours(0,0,0,0); c.setDate(c.getDate()-(days-1)); return this.sorted().filter(r=>this.when(r.date,r.time)>=c); },
+    avg(rows){ const v=rows.map(r=>Number(r.mgdl)).filter(x=>x>0); return v.length ? v.reduce((a,b)=>a+b,0)/v.length : null; },
+
+    // ---------- New Glucose Reading pop-up ----------
+    openNew(){
+      const f = document.getElementById('form-glucose'); if(!f) return;
+      f.reset();
+      const now = new Date();
+      f.querySelector('[name="date"]').value = App.print.localISO(now);
+      f.querySelector('[name="time"]').value = now.toTimeString().slice(0,5);
+      this.paintFormUnit();
+      App.ui.showModal('modal-glucose');
+    },
+    paintFormUnit(){
+      const u = this.unit(), inp = document.querySelector('#form-glucose [name="reading"]'), lab = document.getElementById('glucose-reading-label');
+      if(lab) lab.innerText = 'Reading ('+u+')';
+      if(inp){ if(u==='mmol/L'){ inp.step='0.1'; inp.min='0.5'; inp.max='45'; inp.placeholder='5.8'; } else { inp.step='1'; inp.min='10'; inp.max='800'; inp.placeholder='105'; } }
+    },
+    add(e){
+      if(e) e.preventDefault();
+      const f = document.getElementById('form-glucose'); if(!f) return false;
+      const fd = Object.fromEntries(new FormData(f).entries());
+      const mg = this.toMg(fd.reading);
+      if(!fd.date) { App.ui.toast('Enter the date.','error'); return false; }
+      if(mg===null || mg<10 || mg>800){ App.ui.toast('Enter the number your meter shows (10–800 mg/dL, or 0.6–44.4 mmol/L).','error'); return false; }
+      const when = this.WHEN.includes(fd.whenTaken) ? fd.whenTaken : 'Random';
+      const entry = { id: Date.now(), date: fd.date, time: /^\d{1,2}:\d{2}$/.test(fd.time||'') ? String(fd.time).padStart(5,'0') : '', mgdl: mg, enteredAs: this.unit(), enteredValue: String(fd.reading), whenTaken: when, notes: String(fd.notes||'').trim(), source: 'meter', createdAt: new Date().toISOString() };
+      this.list().unshift(entry);
+      App.data.save().then(ok=>{ if(ok) App.ui.toast('Glucose reading saved'); else App.ui.toast('Warning: reading may not have saved — check your connection and try again.','error'); });
+      App.ui.closeModal();
+      this.render();
+      const st = this.status(mg, when);
+      if(st.key==='vlow' || st.key==='low') setTimeout(()=>App.ui.toast(`${st.label}: ${this.showU(mg)}. Follow the low blood sugar plan your doctor gave you.`, 'error'), 600);
+      return false;
+    },
+    delete(id){
+      if(!confirm('Delete this glucose reading?')) return;
+      App.state.glucose = this.list().filter(r=>r.id!==id);
+      App.data.save(); this.render();
+    },
+    // AI Import: one reading from a document (value already in mg/dL)
+    addFromImport(it){
+      const mg = this.toMg(it.value, 'mg/dL'); if(mg===null) return;
+      const rec = it.recordId ? (App.state.records||[]).find(r=>r.id===it.recordId) : null;
+      this.list().unshift({ id: Date.now()+Math.floor(Math.random()*1000), date: it.date, time: /^\d{1,2}:\d{2}$/.test(it.time||'') ? String(it.time).padStart(5,'0') : '', mgdl: mg, enteredAs:'mg/dL', enteredValue:String(mg),
+        whenTaken: this.WHEN.includes(it.whenTaken) ? it.whenTaken : 'Random', notes: String(it.notes||'').trim(), source: 'document', recordId: it.recordId||'', createdAt: new Date().toISOString() });
+      App.data.save().then(ok=>{ if(!ok){ App.ui.toast('Warning: reading may not have saved — check your connection and try again.','error'); } });
+      this.render();
+    },
+
+    // ---------- Vitals tab section ----------
+    render(){
+      this.renderStats(); this.renderTable(); this.renderChart(); this.renderDash();
+    },
+    tile(label, value, sub, cls){
+      return `<div class="bg-white dark:bg-slate-800 p-4 rounded-3xl border border-slate-100 dark:border-slate-700 shadow-sm"><p class="text-xs font-bold text-slate-400 uppercase tracking-wider mb-2">${label}</p><div class="text-2xl font-bold ${cls||''}">${value}</div><p class="text-xs mt-1 text-slate-500">${sub}</p></div>`;
+    },
+    renderStats(){
+      const el = document.getElementById('glucose-stats'); if(!el) return;
+      const all = this.sorted(), last = all[0], d7 = this.since(7), d30 = this.since(30);
+      const a7 = this.avg(d7), a30 = this.avg(d30);
+      const inT = d30.filter(r=>this.status(r.mgdl, r.whenTaken).key==='ok').length;
+      const lows = d30.filter(r=>r.mgdl < this.LOW).length;
+      const ls = last ? this.status(last.mgdl, last.whenTaken) : null;
+      el.innerHTML =
+        this.tile('Last Reading', last ? `${this.show(last.mgdl)} <span class="text-xs text-slate-400 font-normal">${this.unit()}</span>` : '--', last ? `<span class="inline-block px-2 py-0.5 rounded-full font-bold ${ls.cls}">${ls.label}</span> ${this.esc(this.WHEN_LABEL[last.whenTaken]||last.whenTaken)} • ${App.formatDateShort(last.date)}${last.time?' '+App.formatTime(last.time):''}` : 'No readings yet') +
+        this.tile('7-Day Average', a7===null ? '--' : `${this.show(a7)} <span class="text-xs text-slate-400 font-normal">${this.unit()}</span>`, `${d7.length} reading${d7.length===1?'':'s'}`) +
+        this.tile('In Target (30 days)', d30.length ? Math.round(inT*100/d30.length)+'%' : '--', d30.length ? `${inT} of ${d30.length} readings • 30-day avg ${this.showU(a30)}` : 'No readings in 30 days') +
+        this.tile('Lows (30 days)', String(lows), lows ? `under ${this.show(this.LOW)} ${this.unit()} — tell your doctor` : `none under ${this.show(this.LOW)} ${this.unit()}`, lows ? 'text-rose-600' : '');
+      const tg = document.getElementById('glucose-target-note');
+      if(tg){ const r=this.ranges(); tg.innerHTML = `Targets in use: <b>${this.esc(r.label)}</b> — fasting / before meal ${this.rangeText(r.preLo,r.preHi)}; 1–2 hours after a meal ${this.rangeText(0,r.postHi,true)}; other times ${this.rangeText(this.LOW,r.otherHi)}. Change them in Settings → Blood Glucose.`; }
+    },
+    renderTable(){
+      const body = document.getElementById('glucose-log-body'); if(!body) return;
+      const q = String((document.getElementById('glucose-table-search')||{}).value||'').toLowerCase().trim();
+      const rows = this.sorted().filter(r=> !q || [r.date, r.time, r.whenTaken, this.WHEN_LABEL[r.whenTaken], r.notes, this.status(r.mgdl,r.whenTaken).label].join(' ').toLowerCase().includes(q));
+      if(!rows.length){ body.innerHTML = `<tr><td colspan="6" class="px-6 py-8 text-center text-slate-400">${this.list().length ? 'No readings match.' : 'No glucose readings yet — press <b>New Glucose Reading</b> after you check with your meter.'}</td></tr>`; return; }
+      body.innerHTML = rows.map(r=>{
+        const st = this.status(r.mgdl, r.whenTaken), t = this.targetFor(r.whenTaken);
+        return `<tr class="border-b border-slate-50 dark:border-slate-800/50 hover:bg-slate-50/50 dark:hover:bg-slate-800/30 transition-colors">
+          <td class="px-6 py-4"><div class="font-bold">${App.formatDate(r.date)}</div><div class="text-[10px] text-slate-400 uppercase">${r.time ? App.formatTime(r.time) : 'Time not listed'}</div></td>
+          <td class="px-6 py-4 text-center"><div class="text-lg font-bold">${this.show(r.mgdl)}</div><div class="text-[10px] text-slate-400">${this.unit()}</div></td>
+          <td class="px-6 py-4">${this.esc(this.WHEN_LABEL[r.whenTaken]||r.whenTaken)}<div class="text-[10px] text-slate-400">target ${this.rangeText(t.lo,t.hi,t.under)}</div></td>
+          <td class="px-6 py-4 text-center"><span class="inline-block px-3 py-1 rounded-full text-xs font-bold ${st.cls}">${st.label}</span></td>
+          <td class="px-6 py-4 max-w-xs"><p class="truncate text-slate-500 italic">${this.esc(r.notes)||'—'}${r.source==='document'?' <span class="not-italic text-[10px] text-sky-600">(from a document)</span>':''}</p></td>
+          <td class="px-6 py-4 text-right"><button onclick="App.glucose.delete(${Number(r.id)})" class="text-slate-300 hover:text-rose-500" title="Delete"><i class="fa-solid fa-trash-can"></i></button></td></tr>`;
+      }).join('');
+    },
+    _chart: null,
+    renderChart(){
+      const cv = document.getElementById('glucose-chart'); if(!cv || typeof Chart==='undefined') return;
+      const sel = document.getElementById('glucose-range'), days = sel ? parseInt(sel.value)||30 : 30;
+      const rows = (days>0 ? this.since(days) : this.sorted()).slice().reverse();
+      const note = document.getElementById('glucose-chart-note');
+      try{ if(this._chart) this._chart.destroy(); }catch(e){} this._chart = null;
+      if(!rows.length){ if(note) note.innerText = 'No readings in this period.'; const c=cv.getContext('2d'); c && c.clearRect(0,0,cv.width,cv.height); return; }
+      const mmol = this.unit()==='mmol/L', val = mg => mmol ? Math.round(mg/this.MMOL*10)/10 : mg;
+      const r = this.ranges(), dark = !!(App.state.settings && App.state.settings.darkMode);
+      const labels = rows.map(x=>App.formatDateShort(x.date)+(x.time?' '+App.formatTime(x.time):''));
+      const colors = rows.map(x=>this.status(x.mgdl,x.whenTaken).color||'#64748b');
+      const flat = (v,lab,col)=>({ label:lab, data:rows.map(()=>val(v)), borderColor:col, borderDash:[6,4], borderWidth:1.5, pointRadius:0, fill:false });
+      this._chart = new Chart(cv, { type:'line', data:{ labels, datasets:[
+          { label:'Glucose ('+this.unit()+')', data:rows.map(x=>val(x.mgdl)), borderColor:'#e11d48', backgroundColor:'rgba(225,29,72,.08)', tension:.3, borderWidth:2, pointRadius:4, pointBackgroundColor:colors, pointBorderColor:colors, fill:false },
+          flat(r.preHi, 'Before-meal target high ('+this.show(r.preHi)+')', '#059669'),
+          flat(r.preLo, 'Before-meal target low ('+this.show(r.preLo)+')', '#059669'),
+          flat(this.LOW, 'Low ('+this.show(this.LOW)+')', '#e11d48')
+        ]},
+        options:{ responsive:true, maintainAspectRatio:false, animation:false,
+          plugins:{ legend:{ labels:{ color: dark?'#cbd5e1':'#475569', boxWidth:14, font:{size:10} } },
+            tooltip:{ callbacks:{ afterLabel:(ctx)=> ctx.datasetIndex===0 ? (this.WHEN_LABEL[rows[ctx.dataIndex].whenTaken]+' • '+this.status(rows[ctx.dataIndex].mgdl, rows[ctx.dataIndex].whenTaken).label) : '' } } },
+          scales:{ x:{ ticks:{ color: dark?'#94a3b8':'#64748b', maxRotation:45, autoSkip:true, font:{size:10} }, grid:{ display:false } },
+                   y:{ ticks:{ color: dark?'#94a3b8':'#64748b' }, grid:{ color: dark?'rgba(148,163,184,.15)':'rgba(148,163,184,.25)' }, title:{ display:true, text:this.unit(), color: dark?'#94a3b8':'#64748b' } } } } });
+      if(note){
+        const by = this.WHEN.map(w=>{ const rs=rows.filter(x=>x.whenTaken===w); return rs.length ? `${this.WHEN_LABEL[w]}: ${this.show(this.avg(rs))} (${rs.length})` : ''; }).filter(Boolean);
+        note.innerText = `${rows.length} reading${rows.length===1?'':'s'} • lowest ${this.showU(Math.min(...rows.map(x=>x.mgdl)))} • highest ${this.showU(Math.max(...rows.map(x=>x.mgdl)))}${by.length?' • Averages by time — '+by.join(', '):''}`;
+      }
+    },
+    exportCSV(){
+      const q = v => '"'+String(v==null?'':v).replace(/"/g,'""')+'"';
+      const head = ['Date','Time','Glucose ('+this.unit()+')','Glucose (mg/dL)','When Taken','Result','Target','Notes','Source'];
+      const rows = this.sorted().map(r=>{ const t=this.targetFor(r.whenTaken); return [r.date, r.time, this.show(r.mgdl), Math.round(r.mgdl), this.WHEN_LABEL[r.whenTaken]||r.whenTaken, this.status(r.mgdl,r.whenTaken).label, this.rangeText(t.lo,t.hi,t.under), r.notes, r.source==='document'?'Document':'Meter'].map(q).join(','); });
+      const blob = new Blob([[head.map(q).join(','), ...rows].join('\r\n')], { type:'text/csv' });
+      const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'blood-glucose-'+App.print.localISO(new Date())+'.csv';
+      document.body.appendChild(a); a.click(); setTimeout(()=>{ URL.revokeObjectURL(a.href); a.remove(); }, 500);
+    },
+
+    // ---------- Dashboard card ----------
+    renderDash(){
+      const el = document.getElementById('dash-glucose-card'); if(!el) return;
+      const all = this.sorted(), last = all[0], a7 = this.avg(this.since(7));
+      const v = document.getElementById('dash-glucose'), s = document.getElementById('dash-glucose-status'), x = document.getElementById('dash-glucose-extra');
+      if(!last){ if(v) v.innerHTML='--'; if(s) s.innerText='No readings yet'; if(x) x.innerText=''; return; }
+      const st = this.status(last.mgdl, last.whenTaken);
+      if(v) v.innerHTML = `${this.show(last.mgdl)} <span class="text-xs text-slate-400 font-normal">${this.unit()}</span>`;
+      if(s) s.innerHTML = `<span class="inline-block px-2 py-0.5 rounded-full font-bold ${st.cls}">${st.label}</span> ${this.esc(this.WHEN_LABEL[last.whenTaken]||last.whenTaken)} • ${App.formatDateShort(last.date)}${last.time?' '+App.formatTime(last.time):''}`;
+      if(x) x.innerText = a7===null ? '' : `7-day average ${this.showU(a7)}`;
+    },
+
+    // ---------- Settings card ----------
+    renderSettings(){
+      const g = this.cfg(), r = this.ranges(), $ = id=>document.getElementById(id);
+      if(!$('settings-glucose-unit')) return;
+      $('settings-glucose-unit').value = g.unit;
+      $('settings-glucose-target').value = g.target;
+      $('settings-glucose-meter').value = g.meter || '';
+      const box = $('settings-glucose-custom'); if(box) box.classList.toggle('hidden', g.target!=='custom');
+      const fill = (id, mg)=>{ const el=$(id); if(el && document.activeElement!==el) el.value = this.show(mg); };
+      fill('settings-glucose-prelo', r.preLo); fill('settings-glucose-prehi', r.preHi); fill('settings-glucose-posthi', r.postHi);
+      ['settings-glucose-prelo-u','settings-glucose-prehi-u','settings-glucose-posthi-u'].forEach(id=>{ const el=$(id); if(el) el.innerText=g.unit; });
+      const sum = $('settings-glucose-summary');
+      if(sum) sum.innerHTML = `Fasting / before meal: <b>${this.rangeText(r.preLo,r.preHi)}</b> • 1–2 hours after a meal: <b>${this.rangeText(0,r.postHi,true)}</b> • Other times: <b>${this.rangeText(this.LOW,r.otherHi)}</b> • Low under <b>${this.show(this.LOW)}</b>, Very Low under <b>${this.show(this.VERY_LOW)}</b>, Very High over <b>${this.show(this.VERY_HIGH)}</b> ${g.unit}`;
+    },
+    saveSettings(){
+      const g = this.cfg(), $ = id=>document.getElementById(id), oldUnit = g.unit;
+      const unitEl = $('settings-glucose-unit'), tEl = $('settings-glucose-target');
+      if(tEl && tEl.value==='custom' && g.target!=='custom'){ const cur=this.ranges(); g.preLo=cur.preLo; g.preHi=cur.preHi; g.postHi=cur.postHi; }   // start Custom from the targets in use
+      else if(g.target==='custom'){
+        const rd = (id)=>{ const el=$(id); return el ? this.toMg(el.value, oldUnit) : null; };
+        const a=rd('settings-glucose-prelo'), b=rd('settings-glucose-prehi'), c=rd('settings-glucose-posthi');
+        if(a) g.preLo=a; if(b) g.preHi=b; if(c) g.postHi=c;
+      }
+      if(unitEl) g.unit = unitEl.value==='mmol/L' ? 'mmol/L' : 'mg/dL';
+      if(tEl) g.target = tEl.value;
+      const m = $('settings-glucose-meter'); if(m) g.meter = String(m.value||'').trim();
+      App.data.save().then(ok=>{ if(!ok) App.ui.toast('Warning: setting may not have saved — check your connection and try again.','error'); });
+      this.renderSettings(); this.render(); this.paintFormUnit();
+    },
+
+    // ---------- printed health report ----------
+    // Pages (content only) added after the vitals readings in the health
+    // report. Uses the same 7-day window when one is chosen, otherwise the
+    // last 30 days. Nothing is added if no glucose was ever logged.
+    printPages(win){
+      if(!this.list().length) return [];
+      let rows, start, end;
+      if(win && win.start && win.end){ start=win.start; end=win.end; rows=this.sorted().filter(r=>r.date>=start && r.date<=end); }
+      else { rows=this.since(30); const d=new Date(); end=App.print.localISO(d); d.setDate(d.getDate()-29); start=App.print.localISO(d); }
+      rows = rows.slice().reverse();
+      const u=this.unit(), r=this.ranges(), e=v=>this.esc(v), g=this.cfg();
+      const th='padding:6px;font-size:11px;font-weight:700;text-align:left;', td='padding:6px;font-size:12px;border-bottom:1px solid #cbd5e1;color:#0f172a;';
+      const head = (cont)=>`<div style="display:flex;justify-content:space-between;align-items:flex-end;margin-bottom:10px;border-bottom:2px solid #be123c;padding-bottom:6px;">
+          <div><h2 style="font-size:19px;font-weight:900;color:#0f172a;margin:0;">Blood Glucose Log${cont?' (continued)':''}</h2><p style="font-size:11px;color:#475569;margin:2px 0 0 0;">${App.formatDate(start)} – ${App.formatDate(end)} • Unit: ${u}${g.meter?' • Meter: '+e(g.meter):''}</p></div>
+          <div style="font-size:10px;color:#475569;text-align:right;">Targets: ${e(r.label)}<br>Fasting/before meal ${this.rangeText(r.preLo,r.preHi)} • After meal ${this.rangeText(0,r.postHi,true)}</div></div>`;
+      if(!rows.length) return [`<div style="padding:16px;box-sizing:border-box;font-family:system-ui,-apple-system,sans-serif;">${head(false)}<p style="font-size:13px;color:#475569;">No blood glucose readings were recorded between ${App.formatDate(start)} and ${App.formatDate(end)}.</p></div>`];
+      const vals=rows.map(x=>x.mgdl), a=this.avg(rows), inT=rows.filter(x=>this.status(x.mgdl,x.whenTaken).key==='ok').length, lows=rows.filter(x=>x.mgdl<this.LOW).length, highs=rows.filter(x=>['high','vhigh'].includes(this.status(x.mgdl,x.whenTaken).key)).length;
+      const box=(l,v)=>`<div style="border:1px solid #e2e8f0;border-radius:8px;padding:8px;text-align:center;"><div style="font-size:9px;font-weight:700;color:#64748b;text-transform:uppercase;">${l}</div><div style="font-size:16px;font-weight:900;color:#0f172a;">${v}</div></div>`;
+      const by = this.WHEN.map(w=>{ const rs=rows.filter(x=>x.whenTaken===w); return rs.length ? `${this.WHEN_LABEL[w]}: <b>${this.show(this.avg(rs))}</b> (${rs.length})` : ''; }).filter(Boolean).join(' • ');
+      const summary = `<div style="display:grid;grid-template-columns:repeat(6,1fr);gap:8px;margin-bottom:8px;">${box('Readings',rows.length)}${box('Average',this.showU(a))}${box('In Target',Math.round(inT*100/rows.length)+'%')}${box('Lowest',this.showU(Math.min(...vals)))}${box('Highest',this.showU(Math.max(...vals)))}${box('Lows / Highs',lows+' / '+highs)}</div>
+        <p style="font-size:10.5px;color:#334155;margin:0 0 10px 0;">Average by time taken — ${by}</p>`;
+      const table = (chunk)=>`<table style="width:100%;border-collapse:collapse;table-layout:fixed;"><thead><tr style="background:#be123c;color:#fff;"><th style="${th}width:17%;">Date</th><th style="${th}width:11%;">Time</th><th style="${th}width:12%;text-align:center;">Glucose (${u})</th><th style="${th}width:19%;">When Taken</th><th style="${th}width:14%;">Result</th><th style="${th}">Notes</th></tr></thead><tbody>${
+        chunk.map((x,i)=>{ const st=this.status(x.mgdl,x.whenTaken); return `<tr style="background:${i%2?'#f8fafc':'#fff'};"><td style="${td}font-weight:600;">${App.formatDateShort(x.date)}</td><td style="${td}">${x.time?App.formatTime(x.time):'--'}</td><td style="${td}text-align:center;font-weight:800;">${this.show(x.mgdl)}</td><td style="${td}">${e(this.WHEN_LABEL[x.whenTaken]||x.whenTaken)}</td><td style="${td}font-weight:700;color:${st.color||'#0f172a'};">${st.label}</td><td style="${td}font-style:italic;color:#334155;">${e(x.notes)||''}</td></tr>`; }).join('')}</tbody></table>`;
+      const pages = [], first = rows.slice(0,14);
+      pages.push(`<div style="padding:16px;box-sizing:border-box;font-family:system-ui,-apple-system,sans-serif;">${head(false)}${summary}${this.svgChart(rows)}<div style="margin-top:10px;">${table(first)}</div>${rows.length>14?'<p style="font-size:10px;color:#475569;margin:6px 0 0 0;font-style:italic;">Continued on the next page.</p>':''}</div>`);
+      App.print.chunkArray(rows.slice(14), 26).forEach(ch=>pages.push(`<div style="padding:16px;box-sizing:border-box;font-family:system-ui,-apple-system,sans-serif;">${head(true)}${table(ch)}</div>`));
+      return pages;
+    },
+    // simple drawn chart for paper (no canvas needed)
+    svgChart(rows){
+      const W=720, H=190, L=42, R=10, T=10, B=26, r=this.ranges();
+      const vals=rows.map(x=>x.mgdl), lo=Math.max(0,Math.min(this.LOW-10, r.preLo-10, ...vals)-10), hi=Math.max(r.postHi+10, ...vals)+10;
+      const y=v=>T+(H-T-B)*(1-(v-lo)/(hi-lo)), x=i=> rows.length===1 ? L+(W-L-R)/2 : L+(W-L-R)*i/(rows.length-1);
+      const band=`<rect x="${L}" y="${y(r.preHi)}" width="${W-L-R}" height="${Math.max(0,y(r.preLo)-y(r.preHi))}" fill="#d1fae5"/>`;
+      const line=(v,c,t)=>`<line x1="${L}" x2="${W-R}" y1="${y(v)}" y2="${y(v)}" stroke="${c}" stroke-dasharray="5 4" stroke-width="1"/><text x="${W-R}" y="${y(v)-3}" font-size="9" text-anchor="end" fill="${c}">${t}</text>`;
+      const ticks=[lo,(lo+hi)/2,hi].map(v=>`<text x="${L-5}" y="${y(v)+3}" font-size="9" text-anchor="end" fill="#64748b">${this.show(v)}</text>`).join('');
+      const path=rows.map((p,i)=>(i?'L':'M')+x(i).toFixed(1)+' '+y(p.mgdl).toFixed(1)).join(' ');
+      const dots=rows.map((p,i)=>`<circle cx="${x(i).toFixed(1)}" cy="${y(p.mgdl).toFixed(1)}" r="3.2" fill="${this.status(p.mgdl,p.whenTaken).color||'#64748b'}"/>`).join('');
+      const fl=rows.length?`<text x="${L}" y="${H-8}" font-size="9" fill="#64748b">${App.formatDateShort(rows[0].date)}</text><text x="${W-R}" y="${H-8}" font-size="9" text-anchor="end" fill="#64748b">${App.formatDateShort(rows[rows.length-1].date)}</text>`:'';
+      return `<div style="border:1px solid #e2e8f0;border-radius:8px;padding:6px;"><div style="font-size:10px;font-weight:700;color:#475569;margin:0 0 2px 4px;">Glucose trend (${this.unit()}) — green band = before-meal target</div><svg viewBox="0 0 ${W} ${H}" width="100%" height="${H}" xmlns="http://www.w3.org/2000/svg">${band}${line(r.postHi,'#d97706','After-meal limit '+this.show(r.postHi))}${line(this.LOW,'#e11d48','Low '+this.show(this.LOW))}${ticks}<path d="${path}" fill="none" stroke="#be123c" stroke-width="1.8"/>${dots}${fl}</svg></div>`;
+    },
+
+    init(){
+      const f = document.getElementById('form-glucose'); if(f) f.onsubmit = (e)=>this.add(e);
+      const s = document.getElementById('glucose-table-search'); if(s) s.addEventListener('input', ()=>this.renderTable());
+      this.list(); this.cfg(); this.renderSettings(); this.render();
+    }
+  },
+
   dashboard: {
     render(){
+      try{ App.glucose.render(); }catch(e){}   // 🩸 glucose card + Vitals glucose section (added Dec 3, 2026)
       const last = App.state.vitals[0];
       if(last){
         document.getElementById('dash-bp').innerText = `${last.systolic}/${last.diastolic}`;
@@ -4090,9 +4463,15 @@ Rules:
         if(a.time && b.time && a.time!==b.time) return false;
         return eq('heartRate') && eq('spo2') && eq('temp');
       }
+      if(cat==='glucose'){   // 🩸 same day, same number (and same time when both have one) = the same reading
+        if(!a.date || a.date!==b.date) return false;
+        const x=Math.round(parseFloat(a.value!=null&&a.value!==''?a.value:a.mgdl)), y=Math.round(parseFloat(b.value!=null&&b.value!==''?b.value:b.mgdl));
+        if(!(x>0) || x!==y) return false;
+        return !(a.time && b.time && String(a.time).padStart(5,'0')!==String(b.time).padStart(5,'0'));
+      }
       return false;
     },
-    STATE: { doctors:'doctors', medications:'medications', conditions:'conditions', allergies:'allergies', vitals:'vitals' },
+    STATE: { doctors:'doctors', medications:'medications', conditions:'conditions', allergies:'allergies', vitals:'vitals', glucose:'glucose' },
     findExisting(cat, item){
       const list=App.state[this.STATE[cat]]||[];
       const hits=list.filter(x=>this.matches(cat, item, x));
@@ -4116,6 +4495,8 @@ Rules:
         // reaction lives inside the saved name as "Allergen — Reaction"
       } else if(cat==='vitals'){
         r.push(['Time','time',item.time,false],['Pulse','heartRate',item.heartRate,false],['SpO2','spo2',item.spo2,false],['Temp','temp',item.temp,false]);
+      } else if(cat==='glucose'){
+        r.push(['Time','time',item.time,false]);
       }
       return r;
     },
@@ -4136,6 +4517,7 @@ Rules:
     },
     labelOf(cat, x){
       if(cat==='vitals') return `${x.systolic}/${x.diastolic} on ${x.date}`;
+      if(cat==='glucose') return `Glucose ${Math.round(parseFloat(x.value!=null&&x.value!==''?x.value:x.mgdl))} mg/dL on ${x.date}`;
       return x.name || '(no name)';
     },
 
@@ -4195,7 +4577,7 @@ Rules:
         ex[f.field]=f.value;
         if(cat==='medications' && f.field==='refillDate' && this.blank(ex.nextRefillDate)){ const d=new Date(f.value+'T00:00:00'); d.setDate(d.getDate()+(parseInt(ex.refillCycleDays)||90)); ex.nextRefillDate=App.print.localISO(d); }
         if(cat==='medications' && f.field==='doctorName' && this.blank(ex.doctorId)){ const doc=App.state.doctors.find(d=>this.docKey(d.name)===this.docKey(f.value)); if(doc){ ex.doctorId=doc.id; ex.doctorName=doc.name; } }
-        if(cat==='vitals' && f.field==='time') ex.time=String(f.value).padStart(5,'0');
+        if((cat==='vitals'||cat==='glucose') && f.field==='time') ex.time=String(f.value).padStart(5,'0');
       });
       if(cat==='medications'){
         const rec=item.recordId ? App.state.records.find(r=>r.id===item.recordId) : null;
@@ -4212,7 +4594,7 @@ Rules:
       this.refresh();
       return true;
     },
-    refresh(){ ['doctors','meds','conditions','allergies','vitals','records','dashboard'].forEach(m=>{ try{ App[m].render(); }catch(e){} }); },
+    refresh(){ ['doctors','meds','conditions','allergies','vitals','glucose','records','dashboard'].forEach(m=>{ try{ App[m].render(); }catch(e){} }); },
 
     // ---------- Notes & Records: same document uploaded again ----------
     findRecord(rec){
@@ -6325,6 +6707,8 @@ Rules:
       this.chunkArray(tableRows.slice(firstReadings), 24).forEach(chunk=>{
         pages.push(`<div style="padding:16px;box-sizing:border-box;font-family:system-ui,-apple-system,sans-serif;">${this.readingsTableHTML(chunk, win, tableRows.length, true)}</div>`);
       });
+      // 🩸 Blood Glucose Log page(s) (added Dec 3, 2026) - same report window; nothing added if no glucose was ever logged
+      try{ App.glucose.printPages(win).forEach(pg=>pages.push(pg)); }catch(e){ console.error('Glucose print', e); }
 
       // Page(s): Active Medications side-by-side with Patient Assessment.
       // FIX for "medication list prints on top of the disclaimer": a long

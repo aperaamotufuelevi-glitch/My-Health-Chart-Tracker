@@ -985,14 +985,16 @@ tailwind.config = {
 <!-- MODAL SYSTEM (Health Vault) -->
 <div id="modal-overlay" class="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm hidden items-center justify-center p-4 no-print">
   <div id="modal-vitals" class="modal-content bg-white dark:bg-slate-800 rounded-[40px] w-full max-w-lg shadow-2xl overflow-hidden hidden max-h-[90vh] overflow-y-auto">
-    <div class="p-8 border-b border-slate-50 dark:border-slate-700 flex items-center justify-between"><h3 class="text-xl font-bold">New Vital Reading</h3><button onclick="App.ui.closeModal()" class="text-slate-400 hover:text-slate-600"><i class="fa-solid fa-xmark text-xl"></i></button></div>
+    <div class="p-8 border-b border-slate-50 dark:border-slate-700 flex items-center justify-between"><h3 id="vitals-modal-title" class="text-xl font-bold">New Vital Reading</h3><button onclick="App.ui.closeModal()" class="text-slate-400 hover:text-slate-600"><i class="fa-solid fa-xmark text-xl"></i></button></div>
     <form id="form-vitals" class="p-8 space-y-6" onsubmit="return false;">
+      <input type="hidden" name="editId" id="vitals-edit-id" value="">
       <div class="grid grid-cols-2 gap-4"><div><label class="block text-xs font-bold uppercase text-slate-400 mb-2">Date</label><input type="date" name="date" required class="form-input"></div><div><label class="block text-xs font-bold uppercase text-slate-400 mb-2">Time</label><input type="time" name="time" required class="form-input"></div></div>
       <div class="grid grid-cols-2 gap-4 p-6 bg-red-50 dark:bg-red-900/10 rounded-3xl"><div><label class="block text-xs font-bold uppercase text-red-400 mb-2">Systolic (Top)</label><input type="number" name="systolic" required min="50" max="300" placeholder="120" class="form-input border-red-100"></div><div><label class="block text-xs font-bold uppercase text-red-400 mb-2">Diastolic (Bottom)</label><input type="number" name="diastolic" required min="30" max="200" placeholder="80" class="form-input border-red-100"></div></div>
       <div class="grid grid-cols-2 gap-4 p-6 bg-cyan-50 dark:bg-cyan-900/10 rounded-3xl"><div><label class="block text-xs font-bold uppercase text-cyan-500 mb-2">Pulse (BPM)</label><input type="number" name="heartRate" required min="30" max="250" placeholder="72" class="form-input border-cyan-100"></div><div><label class="block text-xs font-bold uppercase text-cyan-500 mb-2">Oxygen (SpO2 %)</label><input type="number" name="spo2" required min="50" max="100" placeholder="98" class="form-input border-cyan-100"></div></div>
       <div class="grid grid-cols-2 gap-4"><div><label class="block text-xs font-bold uppercase text-slate-400 mb-2">Temp (°F)</label><input type="number" name="temp" step="0.1" min="90" max="110" placeholder="98.6" class="form-input"></div><div><label class="block text-xs font-bold uppercase text-slate-400 mb-2">Location</label><select name="location" class="form-input"><option value="Oral">Oral</option><option value="Forehead">Forehead</option><option value="Ear">Ear</option><option value="Axillary">Axillary</option></select></div></div>
       <div><label class="block text-xs font-bold uppercase text-slate-400 mb-2">Symptoms / Notes</label><textarea name="notes" rows="2" class="form-input" placeholder="Any dizziness, headache, or notes..."></textarea></div>
-      <button type="submit" class="w-full py-4 bg-primary-600 text-white rounded-2xl font-bold shadow-lg shadow-primary-500/20 hover:bg-primary-700">Save Reading</button>
+      <button type="submit" id="vitals-save-btn" class="w-full py-4 bg-primary-600 text-white rounded-2xl font-bold shadow-lg shadow-primary-500/20 hover:bg-primary-700">Save Reading</button>
+      <button type="button" id="vitals-delete-btn" onclick="App.vitalsEdit.deleteFromEdit()" class="hidden w-full py-3 bg-white dark:bg-slate-800 border-2 border-rose-200 text-rose-600 rounded-2xl font-bold hover:bg-rose-50"><i class="fa-solid fa-trash-can mr-2"></i>Delete This Reading</button>
     </form>
   </div>
 
@@ -1697,6 +1699,7 @@ const App = {
     this.safeStep('print-settings', () => this.print.renderPrintSettings());
     this.safeStep('planner-link', () => this.plannerLink.init());
     this.safeStep('glucose.init', () => this.glucose.init());   // 🩸 (added Dec 3, 2026)
+    this.safeStep('vitalsEdit.init', () => this.vitalsEdit.init());   // ✏️ (added Dec 3, 2026)
     this.safeStep('storage-import-prompt', () => {
       if(!PersistentStore.useRemote && safeStorage.__isFallback){
         // Only worth asking if there's nothing already loaded this session -
@@ -2210,6 +2213,7 @@ const App = {
       document.querySelectorAll('.modal-content').forEach(m=>m.classList.add('hidden'));
       document.getElementById(modalId).classList.remove('hidden');
       if(modalId==='modal-vitals'){
+        try{ App.vitalsEdit.setMode(null); }catch(e){}   // ✏️ New Reading is never an edit (added Dec 3, 2026)
         const now = new Date();
         const y=now.getFullYear(), m=String(now.getMonth()+1).padStart(2,'0'), d=String(now.getDate()).padStart(2,'0');
         document.querySelector('#form-vitals [name="date"]').value = `${y}-${m}-${d}`;
@@ -2391,7 +2395,7 @@ const App = {
           <td class="px-6 py-4 text-center"><div class="font-bold">${VS.show(v.heartRate)} <span class="text-[10px] text-slate-400 font-normal">BPM</span></div><div class="font-bold text-cyan-500">${VS.show(v.spo2,'%')} <span class="text-[10px] text-slate-400 font-normal italic">O2</span></div></td>
           <td class="px-6 py-4 text-center"><div class="font-bold">${VS.show(v.temp,'°F')}</div><div class="text-[10px] text-slate-400">${VS.has(v.temp) ? (v.location || 'Location not listed') : ''}</div></td>
           <td class="px-6 py-4 max-w-xs"><p class="truncate text-slate-500 italic">${v.notes||'—'}</p></td>
-          <td class="px-6 py-4 text-right"><button onclick="App.vitals.delete(${v.id})" class="text-slate-300 hover:text-rose-500"><i class="fa-solid fa-trash-can"></i></button></td>`;
+          <td class="px-6 py-4 text-right whitespace-nowrap"><button onclick="App.vitalsEdit.open(${v.id})" class="text-slate-400 hover:text-primary-600 mr-3" title="Edit"><i class="fa-solid fa-pen-to-square"></i></button><button onclick="App.vitals.delete(${v.id})" class="text-slate-300 hover:text-rose-500" title="Delete"><i class="fa-solid fa-trash-can"></i></button></td>`;
         container.appendChild(tr);
       });
     },
@@ -3716,6 +3720,60 @@ Rules:
       card.classList.remove('hidden');
       list.innerHTML = steps.map(({rec,step})=>{ const due = this.dueLabel(step); return `<button onclick="App.records.open('${rec.id}')" class="w-full text-left p-3 bg-slate-50 dark:bg-slate-900/50 rounded-2xl hover:bg-slate-100 dark:hover:bg-slate-700/50">
         <p class="text-sm font-semibold">${this.esc(step.task)}</p><p class="text-[11px] ${due.cls} mt-0.5">${due.text} • ${step.category}</p></button>`; }).join('');
+    }
+  },
+
+  // ============================================================
+  // ✏️ VITALS EDIT / UPDATE (added Dec 3, 2026 - owner's request).
+  // The pencil button opens a saved vital reading in the same "New Vital
+  // Reading" pop-up; Update changes that reading in place (same id, no
+  // copy). Adding a new reading still goes through App.vitals.add().
+  // ============================================================
+  vitalsEdit: {
+    FIELDS: ['date','time','systolic','diastolic','heartRate','spo2','temp','location','notes'],
+    find(id){ return (App.state.vitals||[]).find(v=>String(v.id)===String(id)); },
+    setMode(v){
+      const $ = id=>document.getElementById(id);
+      if($('vitals-edit-id')) $('vitals-edit-id').value = v ? String(v.id) : '';
+      if($('vitals-modal-title')) $('vitals-modal-title').innerText = v ? 'Edit Vital Reading' : 'New Vital Reading';
+      if($('vitals-save-btn')) $('vitals-save-btn').innerText = v ? 'Update Reading' : 'Save Reading';
+      if($('vitals-delete-btn')) $('vitals-delete-btn').classList.toggle('hidden', !v);
+    },
+    open(id){
+      const v = this.find(id), f = document.getElementById('form-vitals');
+      if(!v || !f) return App.ui.toast('That reading was not found.','error');
+      App.ui.showModal('modal-vitals');   // shows the pop-up (and clears edit mode) ...
+      f.reset();
+      this.FIELDS.forEach(k=>{ const el=f.querySelector('[name="'+k+'"]'); if(!el) return; const val=v[k]==null?'':String(v[k]); if(el.tagName==='SELECT'){ if([].some.call(el.options,o=>o.value===val)) el.value=val; } else el.value=val; });
+      this.setMode(v);                    // ... then fills it with this reading
+    },
+    save(e){
+      if(e) e.preventDefault();
+      const f = document.getElementById('form-vitals'), fd = Object.fromEntries(new FormData(f).entries());
+      const v = this.find(fd.editId);
+      if(!v){ App.ui.toast('That reading was not found — it may have been deleted.','error'); return false; }
+      this.FIELDS.forEach(k=>{ if(k in fd) v[k] = String(fd[k]); });
+      const sys = parseInt(v.systolic), dia = parseInt(v.diastolic);
+      if(!isNaN(sys) && !isNaN(dia)){ v.pulsePressure = sys - dia; v.map = Math.round(dia + (1/3*v.pulsePressure)); }
+      v.updatedAt = new Date().toISOString();
+      App.state.vitals.sort((a,b)=> new Date(b.date+' '+b.time) - new Date(a.date+' '+a.time));
+      App.data.save().then(ok=>{ if(ok) App.ui.toast('Reading updated'); else App.ui.toast('Warning: change may not have saved — check your connection and try again.','error'); });
+      this.setMode(null); App.ui.closeModal(); f.reset();
+      App.vitals.render(); App.dashboard.render(); try{ App.analytics.render(); }catch(err){}
+      return false;
+    },
+    deleteFromEdit(){
+      const id = (document.getElementById('vitals-edit-id')||{}).value; if(!id) return;
+      if(!confirm('Delete this reading?')) return;
+      App.state.vitals = App.state.vitals.filter(v=>String(v.id)!==String(id));
+      App.data.save(); this.setMode(null); App.ui.closeModal();
+      App.vitals.render(); App.dashboard.render(); try{ App.analytics.render(); }catch(err){}
+      App.ui.toast('Reading deleted');
+    },
+    init(){
+      const f = document.getElementById('form-vitals'); if(!f) return;
+      const addNew = f.onsubmit;   // App.vitals.add, wired by ui.init - kept for new readings
+      f.onsubmit = (e)=>{ const id=(document.getElementById('vitals-edit-id')||{}).value; return id ? this.save(e) : (addNew ? addNew(e) : App.vitals.add(e)); };
     }
   },
 

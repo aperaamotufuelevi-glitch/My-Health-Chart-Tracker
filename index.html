@@ -6336,12 +6336,93 @@ Rules:
       const all=[...area.querySelectorAll('.print-page')];
       all.forEach((pg,i)=>{ const ft=pg.querySelector(':scope > .print-page-footer'); if(!ft) return; ft.querySelectorAll('span').forEach(sp=>{ if(/^Page \d+ of \d+$/.test(sp.textContent.trim())) sp.textContent=`Page ${i+1} of ${all.length}`; }); });
     },
+    // 📄 FILL EACH SHEET (added Dec 3, 2026 - owner: "it jumps to the other
+    // page of the paper without filling it"). Health report only (_pack is
+    // set by generateHealthReport/printAll). After fitPages(), each sheet's
+    // sections are pulled up onto the sheet before it, one section at a
+    // time and in the same order, for as long as they really fit (measured
+    // on the real 8.5 x 11 in sheet). A sheet left empty is removed and the
+    // "Page X of Y" footers are renumbered. Ride detail sheets keep their
+    // own sheet; nothing is ever cut or shrunk.
+    _pack: false,
+    packPages(){
+      const area = document.getElementById('print-area'); if(!area) return;
+      const css = document.createElement('style');
+      css.textContent = '#print-area canvas{display:block !important;max-width:100% !important;height:auto !important}#print-area img,#print-area table{max-width:100% !important}#print-area table{table-layout:fixed !important;width:100% !important}#print-area td,#print-area th{word-wrap:break-word !important;overflow-wrap:break-word !important}#print-area *{box-sizing:border-box !important}';
+      document.head.appendChild(css);
+      const isFooter = el => el.classList && el.classList.contains('print-page-footer');
+      const bodyOf = pg => { const kids=[...pg.children].filter(c=>!isFooter(c)); return kids.length===1 && kids[0].children.length ? kids[0] : null; };
+      const ownSheet = pg => /Transportation Ride Request/i.test(pg.textContent||'');
+      const isCaption = el => /^\s*continued from previous page\s*$/i.test(el.textContent||'') && !el.querySelector('table');
+      try{
+        let list = [...area.querySelectorAll('.print-page')];
+        // A short section split by fitPages() (its heading + 1–2 rows at the bottom of one sheet, the rest under
+        // "Continued from previous page" on the next) is put back together at the top of the next sheet.
+        for(let i=0;i<list.length-1;i++){
+          const cur = list[i], nxt = list[i+1], cb = bodyOf(cur), nb = bodyOf(nxt);
+          if(!cb || !nb || ownSheet(cur) || ownSheet(nxt)) continue;
+          const cap = nb.firstElementChild, ct = cap && cap.nextElementSibling;
+          if(!cap || !isCaption(cap) || !ct || ct.tagName!=='TABLE' || !ct.tBodies[0]) continue;
+          const last = cb.lastElementChild, lt = last && last.querySelector('table');
+          if(!lt || !lt.tBodies[0] || lt.tBodies[0].rows.length>2 || last.querySelectorAll('table').length!==1) continue;
+          const cols = t => (t.tHead && t.tHead.rows[0] ? t.tHead.rows[0].cells.length : 0);
+          if(cols(lt)!==cols(ct)) continue;
+          const rows = [...ct.tBodies[0].rows];
+          const restore = this._measureOn(nxt);
+          let fits = true;
+          try{
+            rows.forEach(r=>lt.tBodies[0].appendChild(r)); cap.remove(); ct.remove();
+            nb.insertBefore(last, nb.firstChild);
+            fits = !this._overflows(nxt);
+            if(!fits){ cb.appendChild(last); rows.forEach(r=>ct.tBodies[0].appendChild(r)); nb.insertBefore(ct, nb.firstChild); nb.insertBefore(cap, ct); }
+          } finally { restore(); }
+        }
+        for(let i=1;i<list.length;i++){
+          const prev = list[i-1], cur = list[i];
+          if(ownSheet(cur) || ownSheet(prev)) continue;
+          const pb = bodyOf(prev), cb = bodyOf(cur); if(!pb || !cb) continue;
+          const restore = this._measureOn(prev);
+          try{
+            const gap = document.createElement('div'); gap.style.cssText='height:14px'; gap.setAttribute('data-pack-gap','1');
+            pb.appendChild(gap);
+            if(this._overflows(prev)){ gap.remove(); }
+            else {
+              let moved = 0;
+              while(cb.firstElementChild){
+                const blk = cb.firstElementChild;
+                if(isCaption(blk) && blk.nextElementSibling){   // "Continued from previous page" + its table move together, and the caption is dropped
+                  const nxt = blk.nextElementSibling;
+                  pb.appendChild(nxt);
+                  if(this._overflows(prev)){ cb.insertBefore(nxt, blk.nextSibling); break; }
+                  blk.remove(); moved++; continue;
+                }
+                pb.appendChild(blk);
+                if(this._overflows(prev)){ cb.insertBefore(blk, cb.firstChild); break; }
+                moved++;
+              }
+              // a heading never stays alone at the bottom of a sheet: it goes back with the section it belongs to
+              while(moved && cb.firstElementChild){
+                const last = pb.lastElementChild;
+                if(!last || last===gap || last.querySelector('table,canvas,img,svg') || (last.textContent||'').trim().length>80) break;
+                cb.insertBefore(last, cb.firstChild); moved--;
+              }
+              if(!moved) gap.remove();
+            }
+          } finally { restore(); }
+          if(!cb.firstElementChild || ![...cb.children].some(c=>(c.textContent||'').trim() || c.querySelector('canvas,img,svg,table'))){ cur.remove(); list.splice(i,1); i--; }
+        }
+      } finally { css.remove(); }
+      const all = [...area.querySelectorAll('.print-page')];
+      all.forEach((pg,i)=>{ const ft=pg.querySelector(':scope > .print-page-footer'); if(!ft) return; ft.querySelectorAll('span').forEach(sp=>{ if(/^Page \d+ of \d+$/.test(sp.textContent.trim())) sp.textContent=`Page ${i+1} of ${all.length}`; }); });
+    },
     doPrint(html, cb){
       const printArea = document.getElementById('print-area');
       printArea.innerHTML = html; printArea.classList.remove('hidden'); printArea.style.display='block';
       void printArea.offsetHeight;
       if(cb) cb();
       try{ this.fitPages(this.textFactor()); }catch(e){ console.error('fitPages failed:', e); }
+      if(this._pack){ try{ this.packPages(); }catch(e){ console.error('packPages failed:', e); } }   // 📄 health report: fill each sheet (Dec 3, 2026)
+      this._pack = false;
       this._scope = null;
       requestAnimationFrame(()=>{ requestAnimationFrame(()=>{
         window.print();
@@ -7097,6 +7178,7 @@ Rules:
       this._reportWindow = w;
       this._reportVitals = App.state.vitals.filter(v=>v.date && v.date>=w.start && v.date<=w.end);
       const html = this.healthReportHTML(includeRides, true);
+      this._pack = true;   // 📄 fill each sheet
       this.doPrint(html, ()=>{ this.renderPrintVitalCards('prc', 15); this.renderPrintCharts(); });
       App.transport.log('print', null, null, `Printed health report for ${w.start} to ${w.end} (rides ${includeRides?'included':'excluded'})`);
     },
@@ -7286,6 +7368,7 @@ Rules:
       // markup here the way this used to.
       this._reportVitals = null; this._reportWindow = null;
       const html = this.healthReportHTML(true, true);
+      this._pack = true;   // 📄 fill each sheet
       this.doPrint(html, ()=>{ this.renderPrintVitalCards('prc', 15); this.renderPrintCharts(); });
       App.transport.log('print', null, null, 'Printed complete medical file');
     }

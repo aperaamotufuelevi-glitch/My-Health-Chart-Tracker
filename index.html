@@ -998,15 +998,17 @@ tailwind.config = {
 
   <!-- 🩸 New Glucose Reading (added Dec 3, 2026) -->
   <div id="modal-glucose" class="modal-content bg-white dark:bg-slate-800 rounded-[40px] w-full max-w-lg shadow-2xl overflow-hidden hidden max-h-[90vh] overflow-y-auto">
-    <div class="p-8 border-b border-slate-50 dark:border-slate-700 flex items-center justify-between"><h3 class="text-xl font-bold"><i class="fa-solid fa-droplet text-rose-500 mr-2"></i>New Glucose Reading</h3><button onclick="App.ui.closeModal()" class="text-slate-400 hover:text-slate-600"><i class="fa-solid fa-xmark text-xl"></i></button></div>
+    <div class="p-8 border-b border-slate-50 dark:border-slate-700 flex items-center justify-between"><h3 id="glucose-modal-title" class="text-xl font-bold"><i class="fa-solid fa-droplet text-rose-500 mr-2"></i>New Glucose Reading</h3><button onclick="App.ui.closeModal()" class="text-slate-400 hover:text-slate-600"><i class="fa-solid fa-xmark text-xl"></i></button></div>
     <form id="form-glucose" class="p-8 space-y-6" onsubmit="return false;">
+      <input type="hidden" name="editId" id="glucose-edit-id" value="">
       <div class="grid grid-cols-2 gap-4"><div><label class="block text-xs font-bold uppercase text-slate-400 mb-2">Date</label><input type="date" name="date" required class="form-input"></div><div><label class="block text-xs font-bold uppercase text-slate-400 mb-2">Time</label><input type="time" name="time" required class="form-input"></div></div>
       <div class="grid grid-cols-2 gap-4 p-6 bg-rose-50 dark:bg-rose-900/10 rounded-3xl">
         <div><label id="glucose-reading-label" class="block text-xs font-bold uppercase text-rose-500 mb-2">Reading (mg/dL)</label><input type="number" name="reading" required inputmode="decimal" min="10" max="800" step="1" placeholder="105" class="form-input border-rose-100 text-lg font-bold"></div>
         <div><label class="block text-xs font-bold uppercase text-rose-500 mb-2">When Taken</label><select name="whenTaken" required class="form-input border-rose-100"><option value="Fasting">Fasting</option><option value="Before meal">Before meal</option><option value="After meal">1–2 hours after meal</option><option value="Bedtime">Bedtime</option><option value="Overnight">Overnight</option><option value="Random">Random / other</option></select></div>
       </div>
       <div><label class="block text-xs font-bold uppercase text-slate-400 mb-2">Notes</label><textarea name="notes" rows="2" class="form-input"></textarea></div>
-      <button type="submit" class="w-full py-4 bg-rose-600 text-white rounded-2xl font-bold shadow-lg shadow-rose-500/20 hover:bg-rose-700">Save Glucose Reading</button>
+      <button type="submit" id="glucose-save-btn" class="w-full py-4 bg-rose-600 text-white rounded-2xl font-bold shadow-lg shadow-rose-500/20 hover:bg-rose-700">Save Glucose Reading</button>
+      <button type="button" id="glucose-delete-btn" onclick="App.glucose.deleteFromEdit()" class="hidden w-full py-3 bg-white dark:bg-slate-800 border-2 border-rose-200 text-rose-600 rounded-2xl font-bold hover:bg-rose-50"><i class="fa-solid fa-trash-can mr-2"></i>Delete This Reading</button>
     </form>
   </div>
 
@@ -3793,11 +3795,37 @@ Rules:
     openNew(){
       const f = document.getElementById('form-glucose'); if(!f) return;
       f.reset();
+      this.setMode(null);
       const now = new Date();
       f.querySelector('[name="date"]').value = App.print.localISO(now);
       f.querySelector('[name="time"]').value = now.toTimeString().slice(0,5);
       this.paintFormUnit();
       App.ui.showModal('modal-glucose');
+    },
+    // ✏️ Edit (added Dec 3, 2026): the same pop-up, filled with the saved reading
+    setMode(r){
+      const $ = id=>document.getElementById(id);
+      if($('glucose-edit-id')) $('glucose-edit-id').value = r ? String(r.id) : '';
+      if($('glucose-modal-title')) $('glucose-modal-title').innerHTML = '<i class="fa-solid fa-droplet text-rose-500 mr-2"></i>' + (r ? 'Edit Glucose Reading' : 'New Glucose Reading');
+      if($('glucose-save-btn')) $('glucose-save-btn').innerText = r ? 'Update Glucose Reading' : 'Save Glucose Reading';
+      if($('glucose-delete-btn')) $('glucose-delete-btn').classList.toggle('hidden', !r);
+    },
+    openEdit(id){
+      const r = this.list().find(x=>String(x.id)===String(id)), f = document.getElementById('form-glucose');
+      if(!r || !f) return App.ui.toast('That reading was not found.','error');
+      f.reset(); this.setMode(r); this.paintFormUnit();
+      f.querySelector('[name="date"]').value = r.date || '';
+      f.querySelector('[name="time"]').value = r.time || '';
+      f.querySelector('[name="reading"]').value = this.show(r.mgdl);
+      f.querySelector('[name="whenTaken"]').value = this.WHEN.includes(r.whenTaken) ? r.whenTaken : 'Random';
+      f.querySelector('[name="notes"]').value = r.notes || '';
+      App.ui.showModal('modal-glucose');
+    },
+    deleteFromEdit(){
+      const id = (document.getElementById('glucose-edit-id')||{}).value; if(!id) return;
+      if(!confirm('Delete this glucose reading?')) return;
+      App.state.glucose = this.list().filter(r=>String(r.id)!==String(id));
+      App.data.save(); this.setMode(null); App.ui.closeModal(); this.render(); App.ui.toast('Glucose reading deleted');
     },
     paintFormUnit(){
       const u = this.unit(), inp = document.querySelector('#form-glucose [name="reading"]'), lab = document.getElementById('glucose-reading-label');
@@ -3812,6 +3840,16 @@ Rules:
       if(!fd.date) { App.ui.toast('Enter the date.','error'); return false; }
       if(mg===null || mg<10 || mg>800){ App.ui.toast('Enter the number your meter shows (10–800 mg/dL, or 0.6–44.4 mmol/L).','error'); return false; }
       const when = this.WHEN.includes(fd.whenTaken) ? fd.whenTaken : 'Random';
+      const old = fd.editId ? this.list().find(r=>String(r.id)===String(fd.editId)) : null;
+      if(fd.editId && !old){ App.ui.toast('That reading was not found — it may have been deleted.','error'); return false; }
+      if(old){   // ✏️ update the saved reading in place (same id); an unchanged number keeps its exact saved value
+        old.date = fd.date; old.time = /^\d{1,2}:\d{2}$/.test(fd.time||'') ? String(fd.time).padStart(5,'0') : '';
+        if(String(fd.reading).trim() !== this.show(old.mgdl)){ old.mgdl = mg; old.enteredAs = this.unit(); old.enteredValue = String(fd.reading); }
+        old.whenTaken = when; old.notes = String(fd.notes||'').trim(); old.updatedAt = new Date().toISOString();
+        App.data.save().then(ok=>{ if(ok) App.ui.toast('Glucose reading updated'); else App.ui.toast('Warning: change may not have saved — check your connection and try again.','error'); });
+        this.setMode(null); App.ui.closeModal(); this.render();
+        return false;
+      }
       const entry = { id: Date.now(), date: fd.date, time: /^\d{1,2}:\d{2}$/.test(fd.time||'') ? String(fd.time).padStart(5,'0') : '', mgdl: mg, enteredAs: this.unit(), enteredValue: String(fd.reading), whenTaken: when, notes: String(fd.notes||'').trim(), source: 'meter', createdAt: new Date().toISOString() };
       this.list().unshift(entry);
       App.data.save().then(ok=>{ if(ok) App.ui.toast('Glucose reading saved'); else App.ui.toast('Warning: reading may not have saved — check your connection and try again.','error'); });
@@ -3871,7 +3909,7 @@ Rules:
           <td class="px-6 py-4">${this.esc(this.WHEN_LABEL[r.whenTaken]||r.whenTaken)}<div class="text-[10px] text-slate-400">target ${this.rangeText(t.lo,t.hi,t.under)}</div></td>
           <td class="px-6 py-4 text-center"><span class="inline-block px-3 py-1 rounded-full text-xs font-bold ${st.cls}">${st.label}</span></td>
           <td class="px-6 py-4 max-w-xs"><p class="truncate text-slate-500 italic">${this.esc(r.notes)||'—'}${r.source==='document'?' <span class="not-italic text-[10px] text-sky-600">(from a document)</span>':''}</p></td>
-          <td class="px-6 py-4 text-right"><button onclick="App.glucose.delete(${Number(r.id)})" class="text-slate-300 hover:text-rose-500" title="Delete"><i class="fa-solid fa-trash-can"></i></button></td></tr>`;
+          <td class="px-6 py-4 text-right whitespace-nowrap"><button onclick="App.glucose.openEdit(${Number(r.id)})" class="text-slate-400 hover:text-primary-600 mr-3" title="Edit"><i class="fa-solid fa-pen-to-square"></i></button><button onclick="App.glucose.delete(${Number(r.id)})" class="text-slate-300 hover:text-rose-500" title="Delete"><i class="fa-solid fa-trash-can"></i></button></td></tr>`;
       }).join('');
     },
     _chart: null,

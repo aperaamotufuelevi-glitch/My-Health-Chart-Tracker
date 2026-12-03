@@ -2384,13 +2384,32 @@ const App = {
     render(filter=''){
       const container = document.getElementById('vitals-log-body'); container.innerHTML = '';
       const filtered = App.state.vitals.filter(v => (v.notes||'').toLowerCase().includes(filter.toLowerCase()) || (v.date||'').includes(filter));
+      // 📅 Grouped by week, Sunday (Day 1) to Saturday (Day 7) - owner's rule, Dec 3, 2026
+      const DAYS = ['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday'];
+      const weekOf = d => { if(!/^\d{4}-\d{2}-\d{2}$/.test(d||'')) return null; const x=new Date(d+'T00:00:00'); x.setDate(x.getDate()-x.getDay()); return App.print.localISO(x); };
+      let lastWeek = '__none__';
       filtered.forEach(v=>{
+        const wk = weekOf(v.date);
+        if(wk !== lastWeek){
+          lastWeek = wk;
+          const h = document.createElement('tr');
+          h.className = 'bg-primary-50 dark:bg-primary-900/20';
+          if(wk){
+            const sat = new Date(wk+'T00:00:00'); sat.setDate(sat.getDate()+6);
+            const n = filtered.filter(x=>weekOf(x.date)===wk).length;
+            h.innerHTML = `<td colspan="6" class="px-6 py-2 text-xs font-bold text-primary-700 dark:text-primary-300 uppercase tracking-wider"><i class="fa-solid fa-calendar-week mr-2"></i>Week: Day 1 Sunday ${App.formatDateShort(wk)} – Day 7 Saturday ${App.formatDateShort(App.print.localISO(sat))} • ${n} reading${n===1?'':'s'}</td>`;
+          } else {
+            h.innerHTML = `<td colspan="6" class="px-6 py-2 text-xs font-bold text-slate-500 uppercase tracking-wider">No date listed</td>`;
+          }
+          container.appendChild(h);
+        }
+        const dayNo = wk ? new Date(v.date+'T00:00:00').getDay() : -1;
         const tr = document.createElement('tr');
         tr.className = 'border-b border-slate-50 dark:border-slate-800/50 hover:bg-slate-50/50 dark:hover:bg-slate-800/30 transition-colors';
         const VS = App.vitalStatus;
         const bpCat = VS.bp(v.systolic, v.diastolic);
         const bpColor = bpCat.cls;
-        tr.innerHTML = `<td class="px-6 py-4"><div class="font-bold">${App.formatDate(v.date)}</div><div class="text-[10px] text-slate-400 uppercase">${v.time ? v.time : 'Time not listed'}</div></td>
+        tr.innerHTML = `<td class="px-6 py-4">${dayNo>=0?`<div class="text-[10px] font-bold text-primary-600 uppercase">Day ${dayNo+1} · ${DAYS[dayNo]}</div>`:''}<div class="font-bold">${App.formatDate(v.date)}</div><div class="text-[10px] text-slate-400 uppercase">${v.time ? v.time : 'Time not listed'}</div></td>
           <td class="px-6 py-4 text-center"><div class="inline-block px-3 py-1 rounded-full font-bold ${bpColor}">${VS.show(v.systolic)}/${VS.show(v.diastolic)}</div><div class="text-[10px] font-semibold mt-1">${bpCat.label}</div><div class="text-[10px] text-slate-400">MAP: ${VS.has(v.map) ? v.map : '--'}</div></td>
           <td class="px-6 py-4 text-center"><div class="font-bold">${VS.show(v.heartRate)} <span class="text-[10px] text-slate-400 font-normal">BPM</span></div><div class="font-bold text-cyan-500">${VS.show(v.spo2,'%')} <span class="text-[10px] text-slate-400 font-normal italic">O2</span></div></td>
           <td class="px-6 py-4 text-center"><div class="font-bold">${VS.show(v.temp,'°F')}</div><div class="text-[10px] text-slate-400">${VS.has(v.temp) ? (v.location || 'Location not listed') : ''}</div></td>

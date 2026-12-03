@@ -622,7 +622,7 @@ tailwind.config = {
         <div class="h-24 w-24 bg-primary-100 dark:bg-primary-900 text-primary-600 rounded-full flex items-center justify-center text-4xl mx-auto mb-6"><i class="fa-solid fa-file-pdf"></i></div>
         <h1 class="text-2xl font-bold mb-2">Medical Report Generator</h1>
         <p class="text-slate-500 dark:text-slate-400 mb-6">Generate a professional, printer-friendly summary of your health, transportation, and screening data for your next doctor's visit.</p>
-        <div class="mb-6 text-left"><label class="block text-xs font-bold uppercase text-slate-400 mb-2">Visit Date</label><input type="date" id="report-visit-date-input" onchange="App.print.updateReportWindowHint()" class="w-full px-4 py-3 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-600 rounded-xl text-sm outline-none focus:ring-2 focus:ring-primary-500"><p id="report-window-hint" class="text-xs text-slate-500 dark:text-slate-400 mt-2">The report shows 7 days: 3 days before this date, this date (Day 4), and 3 days after.</p></div>
+        <div class="mb-6 text-left"><label class="block text-xs font-bold uppercase text-slate-400 mb-2">Visit Date</label><input type="date" id="report-visit-date-input" onchange="App.print.updateReportWindowHint()" class="w-full px-4 py-3 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-600 rounded-xl text-sm outline-none focus:ring-2 focus:ring-primary-500"><p id="report-window-hint" class="text-xs text-slate-500 dark:text-slate-400 mt-2">The report shows the Sunday-to-Saturday week of this date (Day 1 Sunday – Day 7 Saturday).</p><div id="report-empty-warning" class="hidden mt-3 p-3 rounded-xl bg-amber-50 dark:bg-amber-900/20 border border-amber-200 dark:border-amber-800 text-xs text-amber-800 dark:text-amber-300"></div></div>
         <div class="mb-6 text-left bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 rounded-xl p-4">
           <label class="flex items-start gap-3 cursor-pointer">
             <input type="checkbox" id="report-include-rides" class="mt-1 h-4 w-4 rounded border-slate-300 text-primary-600 focus:ring-primary-500">
@@ -6170,11 +6170,33 @@ Rules:
       if(inp && !inp.value) inp.value = this.localISO(new Date());
       this.updateReportWindowHint();
     },
+    // the Sunday–Saturday week of the newest vital reading (added Dec 3, 2026)
+    latestReadingWeek(){
+      const dates = (App.state.vitals||[]).map(v=>v.date).filter(d=>/^\d{4}-\d{2}-\d{2}$/.test(d||'')).sort();
+      if(!dates.length) return null;
+      const last = dates[dates.length-1], st = new Date(last+'T00:00:00'); st.setDate(st.getDate()-st.getDay());
+      const en = new Date(st); en.setDate(en.getDate()+6);
+      return { date:last, start:this.localISO(st), end:this.localISO(en) };
+    },
+    useLatestReadingWeek(){
+      const lw = this.latestReadingWeek(), inp = document.getElementById('report-visit-date-input');
+      if(!lw || !inp) return;
+      inp.value = lw.date; this.updateReportWindowHint();
+      App.ui.toast(`Report week set to Sun ${App.formatDateShort(lw.start)} – Sat ${App.formatDateShort(lw.end)}`);
+    },
     updateReportWindowHint(){
       const el = document.getElementById('report-window-hint'); if(!el) return;
       const w = this.getReportWindow();
       const n = App.state.vitals.filter(v=>v.date && v.date>=w.start && v.date<=w.end).length;
       el.innerText = `Day 1 Sunday ${App.formatDateShort(w.start)} → Day 7 Saturday ${App.formatDateShort(w.end)} (the week of the selected date) • ${n} reading${n===1?'':'s'} found`;
+      // ⚠️ empty week warning + jump button (added Dec 3, 2026)
+      const warn = document.getElementById('report-empty-warning');
+      if(warn){
+        const lw = n ? null : this.latestReadingWeek();
+        warn.classList.toggle('hidden', !!n);
+        warn.innerHTML = n ? '' : `<p class="font-bold"><i class="fa-solid fa-triangle-exclamation mr-1"></i>No vital readings in this week — every day would print as "NOT RECORDED".</p>` +
+          (lw ? `<button type="button" onclick="App.print.useLatestReadingWeek()" class="mt-2 px-3 py-2 rounded-lg bg-amber-600 hover:bg-amber-700 text-white font-bold"><i class="fa-solid fa-calendar-week mr-1"></i>Use my latest week with readings: Sun ${App.formatDateShort(lw.start)} – Sat ${App.formatDateShort(lw.end)}</button>` : `<p class="mt-1">You have no vital readings saved yet.</p>`);
+      }
     },
     // Large, easy-to-read Detailed Readings table (used on page 1 and any
     // continuation pages when the 7-day window has more than 10 readings).
@@ -7172,6 +7194,16 @@ Rules:
       return pages.map((pg,i)=>this.printPageHTML(pg, i+1, pages.length)).join('');
     },
     generateHealthReport(){
+      // ⚠️ a week with no readings: ask first (added Dec 3, 2026)
+      if(!this._emptyOk){
+        const w0 = this.getReportWindow(), n0 = App.state.vitals.filter(v=>v.date && v.date>=w0.start && v.date<=w0.end).length;
+        if(!n0){
+          const lw = this.latestReadingWeek();
+          App.ui.confirmDialog(`There are no vital readings from Sun ${App.formatDateShort(w0.start)} to Sat ${App.formatDateShort(w0.end)}, so every day will print as "NOT RECORDED".` + (lw ? ` Your latest readings are in the week of Sun ${App.formatDateShort(lw.start)} – Sat ${App.formatDateShort(lw.end)} (use the button above the Generate button to switch).` : '') + ' Print this week anyway?')
+            .then(yes=>{ if(yes){ this._emptyOk = true; try{ this.generateHealthReport(); } finally { this._emptyOk = false; } } });
+          return;
+        }
+      }
       const includeRidesCheckbox = document.getElementById('report-include-rides');
       const includeRides = !!(includeRidesCheckbox && includeRidesCheckbox.checked);
       const w = this.getReportWindow();
